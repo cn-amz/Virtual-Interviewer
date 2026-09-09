@@ -143,8 +143,10 @@ class ProfileLoader:
 
     def load_session_profile(self, profile_id: str, jd_id: str) -> SessionProfile:
         profile_root = self.data_dir / INTERVIEW_PROFILE_DIR / profile_id
-        prompt = (profile_root / "prompt.txt").read_text(encoding="utf-8")
-        qa_bank = (profile_root / "qa_bank.md").read_text(encoding="utf-8")
+        prompt_path = profile_root / "prompt.txt"
+        qa_bank_path = profile_root / "qa_bank.md"
+        prompt = prompt_path.read_text(encoding="utf-8") if prompt_path.exists() else ""
+        qa_bank = qa_bank_path.read_text(encoding="utf-8") if qa_bank_path.exists() else ""
         return SessionProfile(
             profile=self.load_profile_summary(profile_id),
             job_description=self.load_job_description(jd_id),

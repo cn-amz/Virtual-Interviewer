@@ -32,7 +32,7 @@
 - Consumes: `ProfileLoader.load_session_profile(profile_id: str, jd_id: str) -> SessionProfile`
 - Produces: The same `SessionProfile` schema, with `prompt == ""` and `qa_bank == ""` when optional files do not exist.
 
-- [ ] **Step 1: Write the failing optional-file regression test**
+- [x] **Step 1: Write the failing optional-file regression test**
 
 Add this test to `services/api/tests/test_profile_loader.py`:
 
@@ -56,7 +56,7 @@ def test_loader_treats_prompt_and_qa_bank_as_optional(tmp_path):
     assert session.qa_bank == ""
 ```
 
-- [ ] **Step 2: Run the focused test and confirm the current hard dependency fails**
+- [x] **Step 2: Run the focused test and confirm the current hard dependency fails**
 
 Run from `services/api`:
 
@@ -66,7 +66,7 @@ Run from `services/api`:
 
 Expected: FAIL with `FileNotFoundError` for `prompt.txt`.
 
-- [ ] **Step 3: Implement optional reads without hiding real read failures**
+- [x] **Step 3: Implement optional reads without hiding real read failures**
 
 Change only the two reads in `ProfileLoader.load_session_profile`:
 
@@ -77,11 +77,11 @@ prompt = prompt_path.read_text(encoding="utf-8") if prompt_path.exists() else ""
 qa_bank = qa_bank_path.read_text(encoding="utf-8") if qa_bank_path.exists() else ""
 ```
 
-- [ ] **Step 4: Correct the open-source setup documentation**
+- [x] **Step 4: Correct the open-source setup documentation**
 
 Update `README_CN.md` so it states that normal UI onboarding needs a resume and JD; `prompt.txt` and `qa_bank.md` are optional extension files for the legacy session-profile contract and are not required by the current realtime interview path.
 
-- [ ] **Step 5: Run the profile-loader tests**
+- [x] **Step 5: Run the profile-loader tests**
 
 Run:
 
@@ -91,7 +91,7 @@ Run:
 
 Expected: all profile-loader tests PASS.
 
-- [ ] **Step 6: Commit the independently working backend correction**
+- [x] **Step 6: Commit the independently working backend correction**
 
 ```powershell
 git add services/api/tests/test_profile_loader.py services/api/app/profile_loader.py README_CN.md

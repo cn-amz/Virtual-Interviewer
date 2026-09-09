@@ -121,14 +121,14 @@ API 模式不需要 Docker，也不会启动 MiniCPM-o。
 3. 可点击“AI 分析面试重点”生成岗位方向、关注点和追问策略。
 4. 返回面试配置页，选择模型、Profile、简历和 JD 后开始面试。
 
-当前版本还要求每个 Profile 目录包含两个文本文件：
+普通面试流程不需要手工创建其他文件。以下文件属于可选扩展资料：
 
 ```text
 data/interview_profiles/<profile-id>/prompt.txt
 data/interview_profiles/<profile-id>/qa_bank.md
 ```
 
-`prompt.txt` 用于候选人背景和面试上下文，`qa_bank.md` 用于候选人已有问答材料。上传简历暂时不会自动创建这两个文件，这是已登记的首次使用问题。
+`prompt.txt` 可保存额外候选人背景，`qa_bank.md` 可保存已有问答材料。当前实时面试使用 `profile.json`、选定简历、选定 JD 和可选的 JD 分析作为上下文；这两个扩展文件缺失不会阻止首次面试。
 
 ## 使用流程
 

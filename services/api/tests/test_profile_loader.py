@@ -53,6 +53,25 @@ def test_loader_builds_session_profile(tmp_path):
     assert len(session.qa_bank) > 100
 
 
+def test_loader_treats_prompt_and_qa_bank_as_optional(tmp_path):
+    profile_root = tmp_path / "interview_profiles" / "新用户"
+    profile_root.mkdir(parents=True)
+    (profile_root / "profile.json").write_text(
+        '{"profile_id":"新用户","name":"新用户","skills":{},"projects":[]}',
+        encoding="utf-8",
+    )
+    jd_root = tmp_path / "interview_job_descriptions"
+    jd_root.mkdir()
+    (jd_root / "目标岗位.md").write_text("# 测试工程师", encoding="utf-8")
+
+    session = ProfileLoader(tmp_path).load_session_profile("新用户", "目标岗位")
+
+    assert session.profile.name == "新用户"
+    assert session.job_description.title == "测试工程师"
+    assert session.prompt == ""
+    assert session.qa_bank == ""
+
+
 def test_loader_lists_only_resume_documents(tmp_path):
     profile_root = tmp_path / "interview_profiles" / "candidate"
     profile_root.mkdir(parents=True)
