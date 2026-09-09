@@ -12,6 +12,7 @@ dist/
 .superpowers/
 .runtime/
 .claude/
+.worktrees/
 
 # Runtime and private user data
 data/profiles/*
