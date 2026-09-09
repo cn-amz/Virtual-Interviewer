@@ -270,7 +270,7 @@ git commit -m "feat: reopen saved JD analysis"
 - Consumes: Verified Task 1-3 behavior.
 - Produces: Auditable resolution records for #20 and #22 plus reusable local project learning.
 
-- [ ] **Step 1: Run the complete verification suite**
+- [x] **Step 1: Run the complete verification suite**
 
 ```powershell
 & .\services\api\.venv\Scripts\python.exe -m pytest services/api/tests -q
@@ -281,15 +281,15 @@ git status --short
 
 Expected: backend and frontend tests pass, production build succeeds, and only intended files are changed.
 
-- [ ] **Step 2: Append issue resolutions**
+- [x] **Step 2: Append issue resolutions**
 
 In `docs/issues.md`, append dated resolution sections that preserve the original reports and record root cause, fix, exact verification counts, and remaining limitations. In `docs/unresolved-issues.md`, mark #20 and #22 resolved and replace each next action with any genuine remaining follow-up; do not delete either entry.
 
-- [ ] **Step 3: Update the ignored local knowledge graph**
+- [x] **Step 3: Update the ignored local knowledge graph**
 
 Record that session context requirements must be derived from active callers, not legacy file layouts, and that persisted AI artifacts need a read path distinct from recomputation.
 
-- [ ] **Step 4: Review the final diff and commit tracking**
+- [x] **Step 4: Review the final diff and commit tracking**
 
 ```powershell
 git diff --check

@@ -797,6 +797,8 @@ This file records user-discovered and Codex-discovered issues that may become ma
 - Root cause evidence: The backend already exposes persisted analysis, while the current data page only stores the newly returned analysis in component state and has no `查看分析` action.
 - Resolution direction: Load saved analysis on demand and separate `查看分析` from `重新分析`; show analysis mode, sources, timestamp, focus points, strategy, and initial prompt.
 - Verification target: A page reload can reopen the exact saved analysis without consuming another model call.
+- Resolution (2026-09-09): Reused the authenticated persisted-analysis GET endpoint through a new frontend client and added explicit `查看分析` and `重新分析` actions. The detail view now includes question strategy, analysis mode, source links, update time, and any fallback error. A shared CSS selector that forced compact action rows into a vertical grid was corrected so all JD actions remain readable.
+- Verified outcome: A browser reload retained `已有面试重点`; clicking `查看分析` restored the exact saved analysis without a model call. Frontend tests verify GET URL/auth behavior and saved/unsaved action projection, the backend verifies analysis read-after-write, all 127 backend tests and 25 frontend tests pass, and the production frontend build succeeds.
 
 ## 2026-09-05 - Ability Tree Structure And Improvement Semantics Are Unclear
 
@@ -815,3 +817,6 @@ This file records user-discovered and Codex-discovered issues that may become ma
 - Root cause: The original runtime assumed a pre-existing private Profile snapshot, while the later data-management UI implemented resume upload without owning complete Profile creation.
 - Resolution direction: Generate safe default context files or provide a tracked sanitized starter template, then validate Profile completeness before enabling interview start.
 - Verification target: A new user can clone, configure, upload a resume and JD, and begin an interview without manually repairing the data directory.
+- Diagnostic correction (2026-09-09): Tracing active callers showed that realtime interview creation reads `profile.json`, the selected resume, the selected JD, and optional JD analysis through `load_interview_context`; it does not call `load_session_profile` and never required `prompt.txt` or `qa_bank.md`. An existing WebSocket test already established a session without either file. The actual defect was an unused legacy endpoint and README text presenting optional extensions as runtime prerequisites.
+- Resolution (2026-09-09): Kept the legacy `SessionProfile` schema but made missing `prompt.txt` and `qa_bank.md` return empty strings. The upload path does not create misleading placeholder files. The Chinese README now documents the real UI-only first-run flow and labels both files as optional extensions.
+- Verified outcome: A new regression test loads a complete profile/JD session without either optional file while the existing-file test remains green. The full backend suite passes with 127 tests; no private starter data or manual directory repair is required by the realtime path.

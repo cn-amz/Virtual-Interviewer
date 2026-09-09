@@ -153,14 +153,14 @@ This file tracks currently open work. Resolved problems and their final fixes be
 
 ### 20. Persisted JD Analysis Is Not Discoverable After The Initial Action
 
-- Status: Open
+- Status: Resolved
 - Severity: Medium
 - Area: JD analysis, data-management UX
-- Current state: Clicking `AI 分析面试重点` shows the result immediately and persists a `*.analysis.json`, but returning to the page only shows that analysis exists and offers no clear way to reopen it.
-- Gap: The frontend does not load or expose the existing analysis artifact as a first-class detail view.
-- Impact: Users cannot inspect, compare, or trust the exact interview focus that will be injected later.
-- Next action: Add `查看分析` and `重新分析` actions, load persisted analysis on demand, and display analysis mode, source, update time, focus points, question strategy, and opening prompt.
-- Acceptance: Reloading the application preserves a visible path to the saved analysis without making another model call.
+- Current state: An analyzed JD exposes separate `查看分析` and `重新分析` actions. Viewing calls the persisted-analysis GET endpoint and displays mode, sources, update time, focus points, question strategy, opening prompt, and fallback error.
+- Gap: Live company/market research remains separate Issue 15; it does not block reopening saved analysis.
+- Impact: Users can inspect the exact saved interview focus without recomputing it or consuming another provider call.
+- Next action: Closed for the local MVP.
+- Acceptance: Verified by client/action tests, backend read-after-write coverage, and a browser reload smoke on 2026-09-09.
 
 ### 21. Ability Tree Information Architecture Does Not Explain Growth Clearly
 
@@ -175,14 +175,14 @@ This file tracks currently open work. Resolved problems and their final fixes be
 
 ### 22. A Fresh Clone Cannot Bootstrap A Complete Interview Profile From The UI
 
-- Status: Open
+- Status: Resolved after diagnostic correction
 - Severity: High
 - Area: Open-source onboarding, profile management
-- Current state: Private profile data is correctly excluded from Git, and uploading a resume creates `profile.json`, but realtime context loading also requires `prompt.txt` and `qa_bank.md`.
-- Gap: The UI and backend do not create safe defaults or explain the missing files before session creation.
-- Impact: A new open-source user can configure the API and upload a resume yet still fail to start the first interview.
-- Next action: Add a sanitized starter profile or generate minimal prompt and QA files during profile creation, then validate completeness in the setup page.
-- Acceptance: A fresh clone can reach a working first interview using only documented setup and UI actions, with no private files or manual directory repair.
+- Current state: Active realtime context loading requires `profile.json`, a selected resume, and a selected JD; the UI creates/selects all three. `prompt.txt` and `qa_bank.md` are optional extensions, and the legacy session-profile endpoint returns empty strings when they are absent.
+- Gap: Optional QA-bank retrieval remains part of Issue 5 and is not a first-run prerequisite.
+- Impact: A fresh-clone user no longer receives instructions to manufacture unused files, while legacy API consumers remain compatible.
+- Next action: Closed for the current realtime path.
+- Acceptance: Tests cover both missing and existing optional files, and the existing WebSocket selection test creates an interview without either file.
 
 ## P2 - Polish And Expansion
 
