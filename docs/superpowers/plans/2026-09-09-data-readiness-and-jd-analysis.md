@@ -201,12 +201,14 @@ git commit -m "feat: load persisted JD analysis"
 
 **Files:**
 - Modify: `apps/web/src/pages/ManageDataPage.tsx`
+- Modify: `apps/web/src/styles.css`
+- Test: `apps/web/src/pages/ManageDataPage.test.ts`
 
 **Interfaces:**
 - Consumes: `getJobDescriptionAnalysis(jdId)` and `analyzeJobDescription(jdId)`.
 - Produces: Persisted-analysis viewing and explicit reanalysis in the existing JD list and detail panel.
 
-- [ ] **Step 1: Import the persisted-analysis client and add a view handler**
+- [x] **Step 1: Import the persisted-analysis client and add a view handler**
 
 Add `getJobDescriptionAnalysis` to the client imports and implement:
 
@@ -225,15 +227,15 @@ async function handleViewJobDescriptionAnalysis(jdId: string) {
 }
 ```
 
-- [ ] **Step 2: Render state-specific actions**
+- [x] **Step 2: Render state-specific actions**
 
 For each JD, keep the existing file `查看` button. If `analysis_ready` is true, render separate `查看分析` and `重新分析` buttons. Otherwise render only `AI 分析面试重点`. Both analysis-changing buttons call `handleJobDescriptionAnalysis`; only `查看分析` calls the GET handler.
 
-- [ ] **Step 3: Complete the analysis detail fields**
+- [x] **Step 3: Complete the analysis detail fields**
 
 Add `问题策略`, localized `updated_at`, and `analysis_error` when present. Keep the existing focus points, prompt, sources, and analysis mode. Use semantic headings and lists already established in the page.
 
-- [ ] **Step 4: Verify TypeScript and production rendering**
+- [x] **Step 4: Verify TypeScript and production rendering**
 
 Run from the repository root:
 
@@ -244,11 +246,11 @@ npm --prefix apps/web run build
 
 Expected: all frontend tests PASS and Vite production build succeeds.
 
-- [ ] **Step 5: Browser smoke the persisted path**
+- [x] **Step 5: Browser smoke the persisted path**
 
-With the existing backend/frontend running, reload the data-management page, click `查看分析` on an item marked `已有面试重点`, and verify the details appear without an Analyze POST request. Then click `重新分析` and verify the updated result remains visible.
+With the existing backend/frontend running, reload the data-management page, click `查看分析` on an item marked `已有面试重点`, and verify the details appear without an Analyze POST request. Do not spend a real provider call during the smoke: the action-projection test verifies `重新分析` is wired as the analyze action, while the deterministic backend test verifies POST replacement and read-after-write.
 
-- [ ] **Step 6: Commit the complete user flow**
+- [x] **Step 6: Commit the complete user flow**
 
 ```powershell
 git add apps/web/src/pages/ManageDataPage.tsx

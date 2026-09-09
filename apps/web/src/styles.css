@@ -479,6 +479,16 @@ textarea {
   justify-content: flex-end;
 }
 
+.resume-item > .button-row--compact {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.button-row--compact .secondary-button {
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+
 .jd-analysis {
   display: grid;
   gap: 8px;

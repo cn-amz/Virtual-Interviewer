@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   analyzeJobDescription,
   createJobDescriptionFromText,
+  getJobDescriptionAnalysis,
   jobDescriptionUrl,
   listJobDescriptions,
   listProfiles,
@@ -23,6 +24,22 @@ type ManagedProfile = {
   resumes: ResumeDocument[];
 };
 
+type JobDescriptionAnalysisAction = {
+  kind: "view" | "analyze";
+  label: string;
+};
+
+export function getJobDescriptionAnalysisActions(
+  analysisReady: boolean
+): JobDescriptionAnalysisAction[] {
+  return analysisReady
+    ? [
+        { kind: "view", label: "查看分析" },
+        { kind: "analyze", label: "重新分析" },
+      ]
+    : [{ kind: "analyze", label: "AI 分析面试重点" }];
+}
+
 function formatSize(size: number): string {
   return `${Math.max(1, Math.round(size / 1024))} KB`;
 }
@@ -37,6 +54,7 @@ export function ManageDataPage({ onBack }: ManageDataPageProps) {
   const [jobDescriptionText, setJobDescriptionText] = useState("");
   const [selectedAnalysis, setSelectedAnalysis] = useState<JobDescriptionAnalysis>();
   const [analyzingJdId, setAnalyzingJdId] = useState<string>();
+  const [viewingJdId, setViewingJdId] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string>();
 
@@ -117,6 +135,19 @@ export function ManageDataPage({ onBack }: ManageDataPageProps) {
     }
   }
 
+  async function handleViewJobDescriptionAnalysis(jdId: string) {
+    setError(undefined);
+    setMessage(undefined);
+    setViewingJdId(jdId);
+    try {
+      setSelectedAnalysis(await getJobDescriptionAnalysis(jdId));
+    } catch (loadError: unknown) {
+      setError(loadError instanceof Error ? loadError.message : "岗位分析加载失败。");
+    } finally {
+      setViewingJdId(undefined);
+    }
+  }
+
   return (
     <section className="panel manage-panel">
       <div className="dashboard-header">
@@ -169,25 +200,42 @@ export function ManageDataPage({ onBack }: ManageDataPageProps) {
 
         <section className="manage-section">
           <h2>所有岗位 JD</h2>
-          {jobDescriptions.map((jobDescription) => (
-            <div className="resume-item" key={jobDescription.jd_id}>
-              <div>
-                <strong>{jobDescription.title}</strong>
-                <span>{jobDescription.name} · {formatSize(jobDescription.size)}{jobDescription.analysis_ready ? " · 已有面试重点" : ""}</span>
+          {jobDescriptions.map((jobDescription) => {
+            const analysisPending =
+              analyzingJdId === jobDescription.jd_id || viewingJdId === jobDescription.jd_id;
+            return (
+              <div className="resume-item" key={jobDescription.jd_id}>
+                <div>
+                  <strong>{jobDescription.title}</strong>
+                  <span>{jobDescription.name} · {formatSize(jobDescription.size)}{jobDescription.analysis_ready ? " · 已有面试重点" : ""}</span>
+                </div>
+                <div className="button-row button-row--compact">
+                  <button
+                    className="secondary-button"
+                    onClick={() => window.open(jobDescriptionUrl(jobDescription.jd_id), "_blank", "noopener,noreferrer")}
+                  >查看</button>
+                  {getJobDescriptionAnalysisActions(Boolean(jobDescription.analysis_ready)).map((action) => (
+                    <button
+                      className="secondary-button"
+                      disabled={analysisPending}
+                      key={action.kind}
+                      onClick={() => void (
+                        action.kind === "view"
+                          ? handleViewJobDescriptionAnalysis(jobDescription.jd_id)
+                          : handleJobDescriptionAnalysis(jobDescription.jd_id)
+                      )}
+                    >
+                      {action.kind === "view" && viewingJdId === jobDescription.jd_id
+                        ? "读取中..."
+                        : action.kind === "analyze" && analyzingJdId === jobDescription.jd_id
+                          ? "分析中..."
+                          : action.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="button-row button-row--compact">
-                <button
-                  className="secondary-button"
-                  onClick={() => window.open(jobDescriptionUrl(jobDescription.jd_id), "_blank", "noopener,noreferrer")}
-                >查看</button>
-                <button
-                  className="secondary-button"
-                  disabled={analyzingJdId === jobDescription.jd_id}
-                  onClick={() => void handleJobDescriptionAnalysis(jobDescription.jd_id)}
-                >{analyzingJdId === jobDescription.jd_id ? "分析中..." : "AI 分析面试重点"}</button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
           {selectedAnalysis && (
             <article className="jd-analysis">
               <p className="eyebrow">岗位分析结果</p>
@@ -196,6 +244,8 @@ export function ManageDataPage({ onBack }: ManageDataPageProps) {
               <p><strong>实际方向：</strong>{selectedAnalysis.role_direction}</p>
               <h4>面试关注点</h4>
               <ul>{selectedAnalysis.focus_points.map((point) => <li key={point}>{point}</li>)}</ul>
+              <h4>问题策略</h4>
+              <ul>{selectedAnalysis.question_strategy.map((strategy) => <li key={strategy}>{strategy}</li>)}</ul>
               <h4>初始面试官 Prompt</h4>
               <pre>{selectedAnalysis.initial_prompt}</pre>
               <h4>参考岗位样本</h4>
@@ -206,7 +256,13 @@ export function ManageDataPage({ onBack }: ManageDataPageProps) {
                   </li>
                 ))}
               </ul>
-              <small>分析模式：{selectedAnalysis.analysis_mode === "bailian_text" ? "百炼文本模型" : "本地降级规则"}</small>
+              {selectedAnalysis.analysis_error && (
+                <p className="resume-error"><strong>分析说明：</strong>{selectedAnalysis.analysis_error}</p>
+              )}
+              <small>
+                分析模式：{selectedAnalysis.analysis_mode === "bailian_text" ? "百炼文本模型" : "本地降级规则"}
+                {` · 更新时间：${new Date(selectedAnalysis.updated_at).toLocaleString("zh-CN")}`}
+              </small>
             </article>
           )}
           <div className="manage-form">
