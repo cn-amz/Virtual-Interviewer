@@ -111,7 +111,7 @@ git commit -m "fix: make profile extensions optional"
 - Consumes: Existing authenticated `GET /api/job-descriptions/{jd_id}/analysis`.
 - Produces: `getJobDescriptionAnalysis(jdId: string): Promise<JobDescriptionAnalysis>`.
 
-- [ ] **Step 1: Write the failing frontend client test**
+- [x] **Step 1: Write the failing frontend client test**
 
 Create `apps/web/src/api/client.test.ts`:
 
@@ -140,7 +140,7 @@ describe("getJobDescriptionAnalysis", () => {
 });
 ```
 
-- [ ] **Step 2: Run the client test and confirm the missing export fails**
+- [x] **Step 2: Run the client test and confirm the missing export fails**
 
 Run from `apps/web`:
 
@@ -150,7 +150,7 @@ npm test -- --run src/api/client.test.ts
 
 Expected: FAIL because `getJobDescriptionAnalysis` is not exported.
 
-- [ ] **Step 3: Implement the GET client**
+- [x] **Step 3: Implement the GET client**
 
 Add to `apps/web/src/api/client.ts` next to `analyzeJobDescription`:
 
@@ -167,7 +167,7 @@ export async function getJobDescriptionAnalysis(jdId: string): Promise<JobDescri
 }
 ```
 
-- [ ] **Step 4: Extend the backend persistence test to verify read-after-write**
+- [x] **Step 4: Extend the backend persistence test to verify read-after-write**
 
 After the existing POST in `test_job_description_analysis_endpoint_persists_fallback`, issue:
 
@@ -177,7 +177,7 @@ assert saved.status_code == 200
 assert saved.json() == response.json()
 ```
 
-- [ ] **Step 5: Run focused API and client tests**
+- [x] **Step 5: Run focused API and client tests**
 
 Run:
 
@@ -188,7 +188,7 @@ npm --prefix apps/web test -- --run src/api/client.test.ts
 
 Expected: both commands PASS.
 
-- [ ] **Step 6: Commit the reusable read contract**
+- [x] **Step 6: Commit the reusable read contract**
 
 ```powershell
 git add apps/web/src/api/client.ts apps/web/src/api/client.test.ts services/api/tests/test_job_description_analysis_api.py

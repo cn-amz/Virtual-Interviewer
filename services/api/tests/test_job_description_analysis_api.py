@@ -18,9 +18,12 @@ def test_job_description_analysis_endpoint_persists_fallback(tmp_path, monkeypat
     )
 
     response = client.post("/api/job-descriptions/机械臂岗位/analyze")
+    saved = client.get("/api/job-descriptions/机械臂岗位/analysis")
     listed = client.get("/api/job-descriptions")
 
     assert response.status_code == 200
     assert response.json()["role_direction"] == "机械臂规划、控制与操作"
     assert response.json()["analysis_mode"] == "deterministic_fallback"
+    assert saved.status_code == 200
+    assert saved.json() == response.json()
     assert listed.json()[0]["analysis_ready"] is True

@@ -224,6 +224,17 @@ export async function analyzeJobDescription(jdId: string): Promise<JobDescriptio
   return response.json();
 }
 
+export async function getJobDescriptionAnalysis(jdId: string): Promise<JobDescriptionAnalysis> {
+  const response = await fetch(
+    `${API_BASE}/api/job-descriptions/${encodeURIComponent(jdId)}/analysis`,
+    { headers: getAuthHeaders() }
+  );
+  if (!response.ok) {
+    throw new Error(`Failed to load job description analysis: ${response.status}`);
+  }
+  return response.json();
+}
+
 export async function listInterviewHistory(): Promise<MockReportResponse[]> {
   const response = await fetch(`${API_BASE}/api/interviews/history`, {
     headers: getAuthHeaders(),
