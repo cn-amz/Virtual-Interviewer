@@ -820,3 +820,39 @@ This file records user-discovered and Codex-discovered issues that may become ma
 - Diagnostic correction (2026-09-09): Tracing active callers showed that realtime interview creation reads `profile.json`, the selected resume, the selected JD, and optional JD analysis through `load_interview_context`; it does not call `load_session_profile` and never required `prompt.txt` or `qa_bank.md`. An existing WebSocket test already established a session without either file. The actual defect was an unused legacy endpoint and README text presenting optional extensions as runtime prerequisites.
 - Resolution (2026-09-09): Kept the legacy `SessionProfile` schema but made missing `prompt.txt` and `qa_bank.md` return empty strings. The upload path does not create misleading placeholder files. The Chinese README now documents the real UI-only first-run flow and labels both files as optional extensions.
 - Verified outcome: A new regression test loads a complete profile/JD session without either optional file while the existing-file test remains green. The full backend suite passes with 127 tests; no private starter data or manual directory repair is required by the realtime path.
+
+## 2026-09-10 - Voice Endpoint Diagnostics Lose Provider Boundaries (#17 / #3)
+
+- Discovered by: Codex while continuing the handoff's first priority.
+- Severity: High; a diagnostic gap in the existing voice endpointing issue.
+- Initial state: The ledger records UTC arrival times, but Bailian lifecycle mapping retains only the event name. VAD audio offsets, candidate item IDs and nested response IDs are discarded; wall-clock adjustments can also distort elapsed-time analysis.
+- Root cause: `map_server_event` projects lifecycle events to `{type, event}` before the shared relay records them. `InterviewLedger.record` has no monotonic elapsed-time field. The relay already records all mapped non-audio events, so no new transport or storage subsystem is needed.
+- Resolution scope: Preserve only validated lifecycle IDs and audio offsets; add a monotonic `elapsed_ms` to non-audio ledger rows. Keep current VAD and stop-microphone policy, authoritative transcript rules and compact audio counters. Add a synthetic adapter-to-ledger regression plus clock and malformed-metadata checks.
+- Sampling procedure: `docs/voice-endpoint-diagnostics.md` defines real microphone cases and explains the distinction between provider offsets, backend arrival intervals and perceived playback latency.
+- Initial status: Implementation and verification in progress. #17 and #3 remain open until real recordings establish endpoint behavior and the turn policy is finalized.
+- Resolution (2026-09-10): Added validated lifecycle metadata at the existing adapter branch and monotonic arrival timing in the shared ledger. Codex reviewed the delegated implementation, removed unnecessary helper/constants, corrected the synthetic trace to use one item ID across VAD/commit/ASR, and made the backwards-wall-clock assertion deterministic (125 ms then 1,500 ms).
+- Verified outcome: Codex observed missing metadata/timing failures before production implementation; after review, the full backend suite passes with 140 tests (127 baseline), including malformed nested response metadata and the existing 152,000-packet compact-ledger regression. The existing upstream Starlette deprecation warning remains. No live microphone or acoustic acceptance is claimed.
+- Documentation review correction: The sampling draft assumed all of `data/` was ignored. Only designated runtime subdirectories are ignored; the final procedure names `data/interviews/voice-samples/`, verified with `git check-ignore`. No sample recording was created or exposed.
+
+## 2026-09-10 - Bystander Speech Advances An Unanswered Interview Question (#17)
+
+- Discovered by: User during a real microphone interview.
+- Severity: High.
+- Initial state: Other people speaking nearby can trigger ASR and a model response. The interviewer treats the interruption as a candidate answer and moves to a different question even though the candidate has not answered.
+- Root cause evidence: Browser capture already requests echo cancellation and noise suppression. Bailian configuration nevertheless uses acoustic `server_vad`, although Qwen3.5-Omni supports native `semantic_vad`. The shared prompt lacks an unanswered-question rule, and the application-generated opening question is shown in the browser without being included in the realtime model's instructions.
+- Resolution direction: Reuse native semantic VAD for the two supported Qwen3.5 realtime model names, retain acoustic VAD for older models, carry the exact displayed opening question into the model's starting context, and explicitly preserve the current question on unrelated speech, hesitation, waiting/repeat requests and candidate corrections. Keep meaningful short answers and explicit skip requests valid.
+- Boundary: This is semantic filtering and prompt-level continuity, not target-speaker verification or a deterministic application-level question controller. It does not automatically remove all bystander ASR from score evidence. Acoustic acceptance requires real microphone testing.
+- Initial status: Implementation and verification in progress; the three new adapter regression cases were observed failing before implementation.
+- Implementation (2026-09-10): Enabled native semantic VAD only for the supported Qwen3.5 plus/flash realtime names; retained existing numeric thresholds and older-model mode. Added shared unanswered-question continuity rules and the displayed opening question to Bailian instructions, including text-model calls. No browser changes or new dependencies were needed.
+- Verified outcome: The full backend suite passes with 143 tests, including native/legacy VAD selection and exact opening-question propagation. This verifies the integration contract and prompt delivery, not probabilistic model compliance or speaker separation.
+- Live verification blocker: Two synthetic realtime connection attempts closed before configuration confirmation; the diagnostic retry exposed code 1007, `Access denied, please make sure your account is in good standing.` No conclusion about semantic VAD acceptance can be drawn from that account-level rejection. No credentials or real candidate data were output. Acoustic acceptance remains open.
+
+## 2026-09-10 - PowerShell Timestamp Parsing Prevents Owned Service Restart
+
+- Discovered by: Codex while performing the user-requested frontend/backend restart.
+- Severity: Medium.
+- Initial state: `stop-api.ps1` reports both saved PIDs as reused, skips them and removes the state file; `start-api.ps1` then reuses the unchanged services.
+- Root cause: The installed PowerShell parses JSON ISO timestamps into `DateTime` values. Comparing the process start ISO string against that object fails even for an identical instant. A minimal reproduction returned `ParsedType=DateTime`, `OldMatch=false`, `TypedMatch=true`.
+- Fix: Compare UTC `DateTime` values on both sides, accepting both JSON string and DateTime forms while preserving exact process-start identity checks. Restored the original local process record only after verifying process paths, commands and creation times.
+- Initial verification: Minimal timestamp reproduction confirms the type mismatch; owned-service restart verification pending.
+- Verified outcome: The corrected script stopped both verified original process trees. The existing launcher then started new backend/frontend processes and saved their new identities. Independent checks returned backend `status=ok` and frontend HTTP 200. Frontend 25 tests, production build and repository whitespace checks pass.

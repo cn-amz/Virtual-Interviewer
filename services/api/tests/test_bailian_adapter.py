@@ -1,6 +1,7 @@
 import pytest
 
 from app.integrations.bailian.omni_realtime import BailianRealtimeAdapter, BailianRealtimeConfig
+from app.interview_ledger import InterviewLedger
 
 
 class FakeRealtimeSocket:
@@ -182,6 +183,30 @@ async def test_connect_opens_websocket_and_updates_session():
     assert "技术面试官" in factory.socket.sent[0]["session"]["instructions"]
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("model, expected", [
+    ("qwen3.5-omni-plus-realtime", "semantic_vad"),
+    ("qwen3.5-omni-flash-realtime", "semantic_vad"),
+    ("qwen3-omni-flash-realtime", "server_vad"),
+])
+async def test_connect_uses_supported_semantic_vad_and_preserves_opening_question(model, expected):
+    factory = FakeWebSocketFactory()
+    adapter = BailianRealtimeAdapter(
+        BailianRealtimeConfig(api_key="sk-test", model=model, url="wss://example.com"),
+        websocket_connect=factory,
+    )
+    await adapter.connect()
+    session = factory.socket.sent[0]["session"]
+    assert session["turn_detection"] == {
+        "type": expected, "threshold": 0.5, "silence_duration_ms": 800,
+    }
+    opening = adapter.start_events()[1]["text"]
+    assert opening in session["instructions"]
+    assert "当前问题" in session["instructions"]
+    assert "背景人声" in session["instructions"]
+    assert "不计为回答" in session["instructions"]
+
+
 def test_start_events_include_self_introduction_question():
     adapter = BailianRealtimeAdapter(
         BailianRealtimeConfig(api_key="sk-test", model="qwen3.5-omni-plus-realtime", url="wss://example.com")
@@ -297,3 +322,190 @@ async def test_close_does_not_raise():
     await adapter.close()
 
     assert factory.socket.closed is True
+
+
+def _adapter():
+    return BailianRealtimeAdapter(
+        BailianRealtimeConfig(api_key="sk-test", model="qwen3.5-omni-plus-realtime", url="wss://example.com")
+    )
+
+
+def test_adapter_preserves_whitelisted_lifecycle_metadata():
+    adapter = _adapter()
+
+    assert adapter.map_server_event(
+        {
+            "type": "input_audio_buffer.speech_stopped",
+            "event_id": "evt_1",
+            "item_id": "item_a",
+            "audio_end_ms": 2400,
+        }
+    ) == [
+        {
+            "type": "bailian.event",
+            "event": "input_audio_buffer.speech_stopped",
+            "event_id": "evt_1",
+            "item_id": "item_a",
+            "audio_end_ms": 2400,
+        }
+    ]
+    assert adapter.map_server_event(
+        {
+            "type": "input_audio_buffer.committed",
+            "event_id": "evt_3",
+            "item_id": "item_b",
+            "previous_item_id": "item_a",
+        }
+    ) == [
+        {
+            "type": "bailian.event",
+            "event": "input_audio_buffer.committed",
+            "event_id": "evt_3",
+            "item_id": "item_b",
+            "previous_item_id": "item_a",
+        }
+    ]
+
+
+def test_adapter_maps_nested_response_id_for_response_lifecycle():
+    adapter = _adapter()
+
+    assert adapter.map_server_event(
+        {"type": "response.created", "event_id": "evt_4", "response": {"id": "resp_9", "status": "in_progress"}}
+    ) == [
+        {
+            "type": "bailian.event",
+            "event": "response.created",
+            "event_id": "evt_4",
+            "response_id": "resp_9",
+        }
+    ]
+    assert adapter.map_server_event(
+        {"type": "response.done", "event_id": "evt_5", "response": {"id": "resp_9", "status": "completed"}}
+    ) == [
+        {"type": "bailian.event", "event": "response.done", "event_id": "evt_5", "response_id": "resp_9"}
+    ]
+
+
+def test_adapter_keeps_zero_audio_offsets():
+    adapter = _adapter()
+
+    assert adapter.map_server_event(
+        {"type": "input_audio_buffer.speech_started", "audio_start_ms": 0, "audio_end_ms": 0}
+    ) == [
+        {
+            "type": "bailian.event",
+            "event": "input_audio_buffer.speech_started",
+            "audio_start_ms": 0,
+            "audio_end_ms": 0,
+        }
+    ]
+
+
+def test_adapter_tolerates_malformed_lifecycle_metadata():
+    adapter = _adapter()
+
+    # bool, negative, non-string, and non-int values are all rejected without error.
+    assert adapter.map_server_event(
+        {
+            "type": "input_audio_buffer.speech_started",
+            "event_id": 123,
+            "item_id": "",
+            "audio_start_ms": True,
+            "audio_end_ms": -5,
+        }
+    ) == [{"type": "bailian.event", "event": "input_audio_buffer.speech_started"}]
+    assert adapter.map_server_event(
+        {
+            "type": "input_audio_buffer.speech_stopped",
+            "event_id": "evt_2",
+            "item_id": "item_a",
+            "audio_start_ms": "2500",
+            "audio_end_ms": 3.5,
+        }
+    ) == [
+        {
+            "type": "bailian.event",
+            "event": "input_audio_buffer.speech_stopped",
+            "event_id": "evt_2",
+            "item_id": "item_a",
+        }
+    ]
+
+
+def test_adapter_bailian_event_without_metadata_stays_compatible():
+    adapter = _adapter()
+
+    assert adapter.map_server_event({"type": "response.created"}) == [
+        {"type": "bailian.event", "event": "response.created"}
+    ]
+    assert adapter.map_server_event({"type": "session.updated"}) == [
+        {"type": "bailian.event", "event": "session.updated"}
+    ]
+
+
+@pytest.mark.parametrize("response", [None, [], "invalid", {"id": 7}, {"id": ""}])
+def test_adapter_ignores_malformed_nested_response(response):
+    assert _adapter().map_server_event({"type": "response.done", "response": response}) == [
+        {"type": "bailian.event", "event": "response.done"}
+    ]
+
+
+def test_integrated_trace_correlates_and_keeps_only_transcript_evidence():
+    adapter = _adapter()
+    ledger = InterviewLedger("iv_trace", "demo", "demo", "jd", authoritative_asr="provider_asr")
+
+    synthetic = [
+        {"type": "input_audio_buffer.speech_started", "event_id": "evt_1", "item_id": "item_a", "audio_start_ms": 0},
+        {"type": "input_audio_buffer.speech_stopped", "event_id": "evt_2", "item_id": "item_a", "audio_end_ms": 2400},
+        {"type": "input_audio_buffer.committed", "event_id": "evt_3", "item_id": "item_a"},
+        {
+            "type": "conversation.item.input_audio_transcription.completed",
+            "item_id": "item_a",
+            "transcript": "我用 ROS2 做了机械臂运动控制。",
+        },
+        {
+            "type": "response.created", "event_id": "evt_4",
+            "response": {"id": "resp_x", "status": "in_progress", "output": [{"audio": "private-audio"}]},
+            "session": {"instructions": "private-instructions"},
+            "audio": "private-audio", "instructions": "private-instructions",
+        },
+        {
+            "type": "response.audio_transcript.delta",
+            "response_id": "resp_x",
+            "item_id": "item_c",
+            "delta": "请说说你在插值算法上的取舍。",
+        },
+        {"type": "response.done", "event_id": "evt_5", "response": {"id": "resp_x", "status": "completed"}},
+    ]
+
+    for raw in synthetic:
+        for mapped in adapter.map_server_event(raw):
+            ledger.record("provider", mapped)
+
+    payload = ledger.payload()
+    events = [entry["event"] for entry in payload["events"]]
+
+    committed = next(e for e in events if e.get("event") == "input_audio_buffer.committed")
+    speech_stopped = next(e for e in events if e.get("event") == "input_audio_buffer.speech_stopped")
+    assert committed["item_id"] == "item_a" == speech_stopped["item_id"]
+
+    asr = next(e for e in events if e["type"] == "transcript.item")
+    assert asr["item_id"] == "item_a" == committed["item_id"]
+
+    created = next(e for e in events if e.get("event") == "response.created")
+    done = next(e for e in events if e.get("event") == "response.done")
+    assistant_delta = next(e for e in events if e["type"] == "assistant.text.delta")
+    assert done["response_id"] == "resp_x" == created["response_id"]
+    assert assistant_delta["response_id"] == "resp_x"
+
+    assert payload["transcript"] == [
+        {"speaker": "candidate", "text": "我用 ROS2 做了机械臂运动控制。", "turn_id": "item_a", "source": "provider_asr"},
+        {"speaker": "assistant", "text": "请说说你在插值算法上的取舍。", "turn_id": "resp_x", "source": "provider"},
+    ]
+    assert payload["audio_metrics"]["input_chunks"] == 0
+    assert payload["audio_metrics"]["output_chunks"] == 0
+
+    forbidden = {"data", "session", "instructions", "audio", "payload", "delta", "response"}
+    for event in events:
+        assert not (set(event) & forbidden), event

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -41,6 +42,7 @@ class InterviewLedger:
         self.resume_name = resume_name
         self.authoritative_asr = authoritative_asr
         self.started_at = _now()
+        self._started_monotonic = time.monotonic()
         self.events: list[dict[str, Any]] = []
         self.transcript: list[dict[str, str]] = []
         self.audio_metrics = {
@@ -63,6 +65,7 @@ class InterviewLedger:
         self.events.append(
             {
                 "at": _now(),
+                "elapsed_ms": int((time.monotonic() - self._started_monotonic) * 1000),
                 "direction": direction,
                 "event": sanitize_event(event),
             }

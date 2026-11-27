@@ -1,6 +1,6 @@
 # Current Unresolved Issues
 
-Updated: 2026-09-05
+Updated: 2026-09-10
 
 This file tracks currently open work. Resolved problems and their final fixes belong in `docs/issues.md`.
 
@@ -66,6 +66,8 @@ This file tracks currently open work. Resolved problems and their final fixes be
 - Impact: The interviewer can interrupt an unfinished answer, score noise as evidence, and create an unnatural conversation rhythm.
 - Next action: Capture representative audio traces, calibrate VAD thresholds and silence duration, add a short semantic grace window, and reject low-information ASR turns before triggering follow-up generation.
 - Acceptance: Short pauses inside a sentence do not end the turn, breath-only input creates no transcript or score evidence, and normal answers still receive a response within the agreed latency budget.
+- Diagnostic progress (2026-09-10): Preserved lifecycle IDs/audio offsets in Bailian mapping and added monotonic ledger timing; backend verification passes with 140 tests. Real-microphone sampling and clock interpretation are documented in `docs/voice-endpoint-diagnostics.md`; #17 remains open and VAD settings are unchanged.
+- Mitigation (2026-09-10, user clarification): Bystander speech can trigger a new question before the candidate answers. Added native semantic VAD for supported Qwen3.5 names, unanswered-question prompt rules and opening-question context. Backend verification now passes with 143 tests. Real API configuration confirmation was blocked by close code 1007 / Access denied; real speaker interference and scoring-evidence exclusion remain unverified/open.
 
 ## P1 - Product Loop
 

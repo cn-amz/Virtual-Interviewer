@@ -15,8 +15,8 @@ foreach ($entry in $state.processes) {
     if (-not $process) {
         continue
     }
-    $actualStart = $process.StartTime.ToUniversalTime().ToString("o")
-    if ($actualStart -ne $entry.started_at_utc) {
+    $actualStart = $process.StartTime.ToUniversalTime()
+    if ($actualStart -ne ([datetime]$entry.started_at_utc).ToUniversalTime()) {
         Write-Warning "Skipped PID $($entry.pid): it has been reused by another process."
         continue
     }

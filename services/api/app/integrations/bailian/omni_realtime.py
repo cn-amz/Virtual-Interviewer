@@ -70,6 +70,12 @@ class BailianRealtimeAdapter:
             job_description_text=config.job_description_text,
         )
         self.text_interviewer = LocalTextInterviewer(self.context)
+        self.system_prompt = (
+            f"{self.system_prompt}\n\n"
+            f"开场问题（已向候选人展示，仅在会话开始时作为待回答的当前问题）："
+            f"{self.text_interviewer.initial_question()}\n"
+            "候选人给出有效回答后，依据对话上下文继续追问，不要永久锁定开场问题。"
+        )
         self._text_client = text_client or self._create_text_client()
         self._candidate_turn = 0
         self._assistant_turn = 0
@@ -103,7 +109,11 @@ class BailianRealtimeAdapter:
                     },
                     "instructions": self.system_prompt,
                     "turn_detection": {
-                        "type": "server_vad",
+                        "type": (
+                            "semantic_vad"
+                            if self.config.model in {"qwen3.5-omni-plus-realtime", "qwen3.5-omni-flash-realtime"}
+                            else "server_vad"
+                        ),
                         "threshold": 0.5,
                         "silence_duration_ms": 800,
                     },
@@ -262,7 +272,21 @@ class BailianRealtimeAdapter:
         }:
             if event_type == "response.done":
                 self._current_assistant_turn_id = None
-            return [{"type": "bailian.event", "event": event_type}]
+            result = {"type": "bailian.event", "event": event_type}
+            for field in ("event_id", "item_id", "response_id", "previous_item_id"):
+                value = event.get(field)
+                if isinstance(value, str) and value:
+                    result[field] = value
+            for field in ("audio_start_ms", "audio_end_ms"):
+                value = event.get(field)
+                if type(value) is int and value >= 0:
+                    result[field] = value
+            response = event.get("response")
+            if event_type in {"response.created", "response.done"} and isinstance(response, dict):
+                response_id = response.get("id")
+                if isinstance(response_id, str) and response_id:
+                    result["response_id"] = response_id
+            return [result]
         return []
 
     def _next_turn_id(self, speaker: str) -> str:
@@ -334,7 +358,7 @@ class BailianRealtimeAdapter:
             f"{self.system_prompt}\n\n"
             f"候选人技能摘要：{skill_context}\n"
             f"候选人项目摘要：{project_context}\n"
-            "你正在进行文字模拟面试。候选人每次回答后，只输出下一句面试追问。"
+            "你正在进行文字模拟面试。候选人每次有效回答后，才输出下一句面试追问，无效输入不计为回答。"
         )
 
     def _is_supported_pcm(self, mime_type: str, sample_rate: int | None) -> bool:
